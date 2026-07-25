@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arcade Torrent Hub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for aesthetic */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; /* Dark background matching GitHub dark mode */
+            /* Subtle background texture for depth */
+            background-image: radial-gradient(circle at center, rgba(14, 28, 46, 0.5) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* --- GLASSMORPHISM/FROSTED UI --- */
+        .card {
+            background-color: rgba(22, 27, 34, 0.6); /* Transparent Dark Background */
+            backdrop-filter: blur(8px); /* The Frosted Glass Effect */
+            -webkit-backdrop-filter: blur(8px);
+            box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.7), 0 4px 6px -2px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1); /* Lighter border */
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            perspective: 1000px; /* Added for 3D tilt effect */
+        }
+        .card:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 15px 30px -5px rgba(25, 118, 210, 0.4), 0 5px 15px -5px rgba(0, 0, 0, 0.8);
+        }
+
+        /* Scanline effect on cards */
+        .card-scanline {
+            position: relative;
+        }
+        .card-scanline:before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(rgba(13, 17, 23, 0) 50%, rgba(25, 118, 210, 0.05) 50%), 
+                        linear-gradient(90deg, rgba(13, 17, 23, 0.05), rgba(13, 17, 23, 0.05));
+            background-size: 100% 4px, 3px 100%; 
+            pointer-events: none;
+            z-index: 5;
+            opacity: 0.8;
+            border-radius: 0.75rem; 
+        }
+
+        .btn-primary {
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-primary:hover {
+            transform: translateY(-1px);
+        }
+        .btn-primary:before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 300%;
+            height: 300%;
+            background: rgba(255, 255, 255, 0.1);
+            transition: all 0.5s ease;
+            border-radius: 50%;
+            transform: translate(-50%, -50%) scale(0);
+        }
+        .btn-primary:hover:before {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* --- Download Pulse Effect --- */
+        @keyframes downloadPulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+
+        .btn-download-pulse {
+            animation: downloadPulse 0.5s ease-out;
+        }
+        /* --------------------------- */
+
+        input[type="file"] {
+            color: #9ca3af;
+        }
+        
+        .form-switch-active {
+            opacity: 1;
+            transition: opacity 0.3s ease-in-out;
+        }
+        .form-switch-inactive {
+            opacity: 0;
+            height: 0;
+            overflow: hidden;
+            position: absolute !important;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 1.5rem; 
+            box-sizing: border-box;
+            pointer-events: none; 
+        }
+
+        /* Shimmer effect on header */
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .shimmer-text {
+            background: linear-gradient(90deg, #4f46e5, #3b82f6, #4f46e5);
+            background-size: 200% 100%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmer 5s infinite linear;
+        }
+
+        /* Neon Glow Effects */
+        .text-neon-blue {
+            text-shadow: 0 0 7px #2563eb, 0 0 10px #3b82f6; 
+        }
+        .text-neon-red {
+            text-shadow: 0 0 5px #ef4444, 0 0 8px #f87171; 
+        }
+        
+        /* Glitch Loader Effect (Removed hard text-shadow lines) */
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); color: #f87171; } 
+            40% { transform: translate(-2px, -2px); color: #3b82f6; } 
+            60% { transform: translate(2px, 2px); color: #4ade80; } 
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+        .glitch-loader {
+            animation: glitch 0.3s infinite alternate steps(2, end);
+            font-weight: 900;
+            font-size: 2.5rem; 
+            color: #fff;
+            /* Replaced hard lines with a softer glow */
+            text-shadow: 0 0 5px #fff, 0 0 10px #3b82f6; 
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* --- HACKER TERMINAL FOOTER --- */
+        .terminal-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: #0c0f13; 
+            border-top: 2px solid #3b82f6; 
+            box-shadow: 0 -5px 15px rgba(59, 130, 246, 0.2); 
+            z-index: 50;
+            padding: 0.5rem 2rem;
+            overflow: hidden;
+        }
+
+        @keyframes type {
+            0% { width: 0; }
+            50% { width: 100%; }
+            100% { width: 100%; }
+        }
+
+        @keyframes blink {
+            50% { border-color: transparent; }
+        }
+
+        .terminal-text {
+            font-family: 'Consolas', 'Monaco', monospace;
+            color: #4ade80; 
+            white-space: nowrap;
+            overflow: hidden;
+            border-right: 0.15em solid #4ade80; 
+            animation: 
+                type 15s steps(100, end) infinite, 
+                blink 1s step-end infinite;
+        }
+        /* --------------------------------------------- */
+    </style>
+</head>
+<body>
+    
+    <div id="appContainer" class="min-h-screen p-4 md:p-8 pb-16">
+        
+        <header class="text-white mb-10 border-b-2 border-blue-600 border-opacity-30 pb-4 flex justify-between items-center sticky top-0 z-10 backdrop-blur-sm bg-0d1117-opacity-80">
+            <div class="flex items-center space-x-6">
+                <div class="flex items-center">
+                    <svg class="w-10 h-10 mr-3 text-blue-400 text-neon-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <h1 class="text-4xl font-extrabold shimmer-text text-neon-blue cursor-pointer" onclick="showHubView('appView')">
+                        Arcade Hub
+                    </h1>
+                </div>
+                <button onclick="showHubView('broadcastView')" id="broadcastNavBtn" class="text-lg font-medium text-gray-400 hover:text-blue-400 transition-colors focus:outline-none">
+                    Broadcasts
+                </button>
+            </div>
+            <div id="authInfo" class="text-sm space-x-4 hidden md:flex items-center p-2 bg-gray-800 rounded-lg">
+                <div id="adminBroadcastTool" class="hidden flex items-center space-x-2">
+                    <input type="text" id="adminBroadcastMessage" placeholder="Broadcast message to all..." class="px-3 py-1 text-xs bg-gray-700 border border-red-500 rounded-lg text-white w-40 focus:outline-none focus:ring-1 focus:ring-red-400" maxlength="150">
+                    <button onclick="sendBroadcastMessage()" class="text-xs bg-red-600 hover:bg-red-700 text-white font-bold py-1 px-3 rounded-lg transition-colors">
+                        Broadcast
+                    </button>
+                </div>
+                <p id="adminIndicator" class="text-red-300 font-extrabold hidden px-3 py-1 bg-red-900 bg-opacity-50 rounded-full text-xs animate-pulse text-neon-red">ADMIN ACCESS</p>
+                <p class="text-gray-400 hidden lg:inline">User ID: <span id="userIdDisplay" class="font-mono text-xs text-blue-300 bg-gray-700 p-1 rounded-md"></span></p>
+                <button onclick="handleSignOut()" class="text-red-400 hover:text-red-300 transition duration-150 font-medium">Sign Out</button>
+            </div>
+        </header>
+
+        <div id="loadingView" class="flex flex-col justify-center items-center h-[70vh] text-gray-400">
+            <p class="glitch-loader mb-3">ARCADE</p>
+            <p class="text-lg text-neon-blue">Initializing Arcade System...</p>
+        </div>
+
+        <div id="loginView" class="hidden max-w-md mx-auto mt-20 p-6 card rounded-2xl text-white relative overflow-hidden transition-all duration-300 ease-in-out">
+            <h2 id="authTitle" class="text-3xl font-bold mb-4 text-center text-blue-400 text-neon-blue">User Sign In</h2>
+            <p id="authSubtitle" class="text-sm text-gray-400 mb-6 text-center">
+                Please sign in with your account credentials to access the game hub.
+            </p>
+            
+            <form id="loginForm" onsubmit="handleLogin(event)" class="form-switch-active">
+                <div class="mb-4">
+                    <label for="loginEmail" class="block text-sm font-medium text-gray-300">Email</label>
+                    <input type="email" id="loginEmail" required class="mt-1 block w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-xl shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-white placeholder-gray-500">
+                </div>
+                <div class="mb-6">
+                    <label for="loginPassword" class="block text-sm font-medium text-gray-300">Password</label>
+                    <input type="password" id="loginPassword" required class="mt-1 block w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-xl shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-white placeholder-gray-500">
+                </div>
+                <button type="submit" class="w-full flex justify-center py-3 px-4 rounded-xl shadow-lg text-base font-semibold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-blue-500 focus:ring-offset-gray-900 btn-primary">
+                    <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" id="loginSpinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    Sign In
+                </button>
+            </form>
+
+            <form id="registerForm" onsubmit="handleRegister(event)" class="form-switch-inactive p-6">
+                <div class="mb-4">
+                    <label for="registerEmail" class="block text-sm font-medium text-gray-300">Email</label>
+                    <input type="email" id="registerEmail" required class="mt-1 block w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-xl shadow-inner focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 text-white placeholder-gray-500">
+                </div>
+                <div class="mb-6">
+                    <label for="registerPassword" class="block text-sm font-medium text-gray-300">Password</label>
+                    <input type="password" id="registerPassword" required minlength="6" class="mt-1 block w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-xl shadow-inner focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 text-white placeholder-gray-500">
+                    <p class="text-xs text-gray-500 mt-1">Minimum 6 characters required for security.</p>
+                </div>
+                <button type="submit" class="w-full flex justify-center py-3 px-4 rounded-xl shadow-lg text-base font-semibold text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-green-500 focus:ring-offset-gray-900 btn-primary">
+                    <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" id="registerSpinner" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    Create Account
+                </button>
+            </form>
+
+            <p id="loginError" class="text-red-400 text-sm mt-4 text-center p-2 rounded bg-red-900/30 hidden"></p>
+            <div class="mt-6 text-center border-t border-gray-700 pt-4 relative">
+                <button id="authToggleBtn" onclick="toggleAuthMode()" class="text-blue-400 hover:text-blue-300 text-sm font-medium focus:outline-none transition-colors">
+                    Need an account? Register here.
+                </button>
+            </div>
+        </div>
+
+        <div id="appView" class="hidden">
+            
+            <section id="uploadSection" class="hidden max-w-4xl mx-auto mb-12 p-8 card rounded-2xl border border-blue-500 border-opacity-30 backdrop-blur-sm">
+                <h2 class="text-2xl font-bold mb-6 text-white border-b-2 border-blue-600 pb-3">Upload New Game <span class="text-sm text-red-400 font-normal">(Admin Only)</span></h2>
+                <form id="uploadForm" onsubmit="handleUpload(event)">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="space-y-4">
+                            <div>
+                                <label for="gameName" class="block text-sm font-medium text-gray-300">Game Name</label>
+                                <input type="text" id="gameName" required class="mt-1 block w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-xl shadow-inner focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-white">
+                            </div>
+                            <div>
+                                <label for="gameVersion" class="block text-sm font-medium text-gray-300">Version</label>
+                                <input type="text" id="gameVersion" required class="mt-1 block w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-xl shadow-inner focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-white" value="1.0">
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label for="gameImage" class="block text-sm font-medium text-gray-300">Game Cover Image (JPG/PNG)</label>
+                                <input type="file" id="gameImage" accept="image/*" required class="mt-1 block w-full p-2 border border-gray-600 rounded-xl file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-500 file:text-white hover:file:bg-blue-600">
+                            </div>
+                            <div>
+                                <label for="gameFile" class="block text-sm font-medium text-gray-300">Game Torrent File (e.g., .torrent)</label>
+                                <input type="file" id="gameFile" accept=".torrent,application/x-bittorrent" required class="mt-1 block w-full p-2 border border-gray-600 rounded-xl file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-500 file:text-white hover:file:bg-blue-600">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button id="uploadButton" type="submit" class="w-full mt-8 py-3 px-4 rounded-xl shadow-lg text-base font-semibold text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-green-500 focus:ring-offset-gray-900 btn-primary">
+                        Upload Game
+                    </button>
+                    <p id="uploadStatus" class="text-center mt-4 text-sm hidden text-yellow-400 font-medium"></p>
+                </form>
+            </section>
+
+            <section id="guidelineSection" class="max-w-4xl mx-auto mb-12 p-8 card rounded-2xl border border-green-500 border-opacity-30 backdrop-blur-sm">
+                <h2 class="text-2xl font-bold mb-6 text-white border-b-2 border-green-600 pb-3 text-neon-blue">
+                    <svg class="w-6 h-6 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5s3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18s-3.332.477-4.5 1.253"></path></svg>
+                    How to Use (Guidelines)
+                </h2>
+                <ol class="list-decimal list-inside text-gray-300 space-y-3 pl-4">
+                    <li class="font-semibold text-blue-300">Download your favourite game from the list.</li>
+                    <li>Now download any **torrent hub** like uTorrent or Deluge.</li>
+                    <li>Go to your torrent hub and **add your torrent** file.</li>
+                    <li>Wait for your torrent to complete download.</li>
+                    <li>Now go to the location where you downloaded your torrent file and **start main download** (e.g., run the installer).</li>
+                    <li class="text-green-400 font-extrabold">That's it! Run your game! 🎮</li>
+                </ol>
+            </section>
+            <section class="max-w-6xl mx-auto">
+                <h2 class="text-3xl font-bold mb-6 text-white text-neon-blue">Available Games</h2>
+                
+                <div class="mb-8 relative">
+                    <input type="text" id="gameSearchInput" oninput="filterGames()" placeholder="Search for games by name or version..." class="w-full px-6 py-3 bg-gray-800 border-2 border-gray-700 rounded-xl text-white shadow-lg focus:outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-400/50 pl-12 transition-all duration-300 ease-in-out">
+                    <svg class="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+
+                <div id="gamesList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                    <p class="col-span-full text-center text-gray-500 p-8 card rounded-xl" id="emptyMessage">No games have been uploaded yet.</p>
+                </div>
+            </section>
+        </div>
+
+        <div id="broadcastView" class="hidden max-w-4xl mx-auto py-10">
+            <h2 class="text-4xl font-extrabold mb-8 text-white text-neon-red border-b border-red-500 pb-3">
+                <svg class="w-8 h-8 inline-block mr-3 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24m-7.004-7.859a7 7 0 1014.008 0H11"></path></svg>
+                Admin Broadcast Channel
+            </h2>
+
+            <div id="broadcastMessageList" class="space-y-6">
+                <p class="text-gray-500 text-center p-6 card rounded-lg">Awaiting first broadcast from Admin...</p>
+            </div>
+        </div>
+        </div>
+
+    <footer class="terminal-footer hidden lg:block">
+        <p class="terminal-text text-sm">
+            STATUS: ARCADE HUB CONNECTED | USER AUTH LEVEL: <span id="footerAuthLevel">N/A</span> | **MADE BY SURYAANSH TIWARI** | IF YOU HAVE ANY QUERIES / SUGGESTIONS / PROBLEMS MAIL US ON: SURYAANSHTIWARI12@GMAIL.COM
+        </p>
+    </footer>
+
+    <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { 
+        getAuth, 
+        signInWithCustomToken, 
+        signInWithEmailAndPassword, 
+        createUserWithEmailAndPassword, 
+        signOut, 
+        onAuthStateChanged 
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { 
+        getFirestore, 
+        collection, 
+        onSnapshot, 
+        addDoc, 
+        serverTimestamp,
+        query,
+        doc, 
+        deleteDoc,
+        orderBy 
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- CLOUDINARY CONFIG (Client-side safe values) ---
+    const CLOUDINARY_CLOUD_NAME = "dm52qtiqy";
+    const CLOUDINARY_UPLOAD_PRESET = "Arcade Games";
+
+    const uploadToCloudinary = async (file, folder) => {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+        formData.append("folder", folder);
+
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`, {
+            method: "POST",
+            body: formData
+        });
+
+        if (!res.ok) throw new Error("Cloudinary upload failed");
+        const data = await res.json();
+        return { url: data.secure_url, publicId: data.public_id };
+    };
+
+    // --- FIREBASE CONFIG (Unchanged) ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyA2cLCJ6yNjjDTq9QxdcHV7qTrkK7rJwcg",
+        authDomain: "gameshub-52e73.firebaseapp.com",
+        projectId: "gameshub-52e73",
+        storageBucket: "gameshub-52e73.firebasestorage.app",
+        messagingSenderId: "779330371349",
+        appId: "1:779330371349:web:dfb27f9e64872a2e81331c",
+        measurementId: "G-NQSF4K445N"
+    };
+
+    let app, db, auth;
+    let currentUser = null;
+    let isAdmin = false;
+    let isLoginMode = true;
+    let allGames = []; 
+
+    const ADMIN_UID = 'QK4OqhORL2Mqu9AHD3swr2672RF3'; 
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    // Global variable for footer content and update function
+    const GAMES_COLLECTION_PATH = `/artifacts/${appId}/public/data/games`;
+    // NEW PATH FOR BROADCASTS
+    const BROADCASTS_COLLECTION_PATH = `/artifacts/${appId}/public/data/broadcasts`;
+
+    let originalFooterText = "STATUS: ARCADE HUB CONNECTED | USER AUTH LEVEL: N/A | **MADE BY SURYAANSH TIWARI** | IF YOU HAVE ANY QUERIES / SUGGESTIONS / PROBLEMS MAIL US ON: SURYAANSHTIWARI12@GMAIL.COM";
+
+    window.updateFooterStatus = (message, isError = false) => {
+        const terminalTextElement = document.querySelector('.terminal-text');
+        
+        // Temporarily stop the typing animation and reset the width
+        terminalTextElement.style.animation = 'none';
+        terminalTextElement.style.width = '100%'; 
+        
+        // Set the new message
+        terminalTextElement.textContent = `> [LOG] ${message}`;
+        terminalTextElement.style.color = isError ? '#ef4444' : '#4ade80'; // Red for error, green for success
+        terminalTextElement.style.borderColor = isError ? '#ef4444' : '#4ade80';
+
+        // Restore the original text and animation after a delay (e.g., 5 seconds)
+        setTimeout(() => {
+            terminalTextElement.textContent = originalFooterText;
+            terminalTextElement.style.color = '#4ade80';
+            terminalTextElement.style.borderColor = '#4ade80';
+            // Re-apply the typing animation
+            terminalTextElement.style.animation = 'type 15s steps(100, end) infinite, blink 1s step-end infinite';
+        }, 5000); 
+    };
+
+    // --- BROADCAST CHANNEL LOGIC START (MODIFIED FOR FIREBASE PERSISTENCE) ---
+    window.sendBroadcastMessage = async () => {
+        const input = document.getElementById('adminBroadcastMessage');
+        const message = input.value.trim();
+        
+        if (!message || !isAdmin) return;
+
+        // 1. Write the message to Firestore
+        try {
+            await addDoc(collection(db, BROADCASTS_COLLECTION_PATH), {
+                message: message,
+                timestamp: serverTimestamp(),
+                sentBy: currentUser.uid 
+            });
+
+            // 2. Display confirmation on the admin's own footer
+            window.updateFooterStatus(`Broadcast sent: "${message}" and saved.`, false);
+            input.value = ''; // Clear the input after sending
+        } catch (error) {
+            console.error("Error sending broadcast:", error);
+            window.updateFooterStatus(`BROADCAST ERROR: Failed to save message.`, true);
+        }
+    };
+
+    const setupBroadcastListener = () => {
+        // Query to get the latest 20 broadcasts, ordered by timestamp
+        const q = query(collection(db, BROADCASTS_COLLECTION_PATH), orderBy("timestamp", "desc"));
+        
+        onSnapshot(q, (snapshot) => {
+            const listElement = document.getElementById('broadcastMessageList');
+            listElement.innerHTML = '';
+            
+            if (snapshot.empty) {
+                listElement.innerHTML = '<p class="text-gray-500 text-center p-6 card rounded-lg">Awaiting first broadcast from Admin...</p>';
+                return;
+            }
+
+            snapshot.forEach(doc => {
+                const data = doc.data();
+                const timestamp = data.timestamp ? new Date(data.timestamp.seconds * 1000).toLocaleString() : 'Just now';
+
+                const messageHtml = `
+                    <div class="p-4 card rounded-lg border-l-4 border-red-500 hover:shadow-xl transition-shadow duration-300">
+                        <p class="text-gray-200 text-base font-medium">${data.message}</p>
+                        <p class="text-xs text-gray-500 mt-2 flex justify-between items-center">
+                            <span class="font-mono text-red-400">ADMIN MESSAGE</span>
+                            <span>${timestamp}</span>
+                        </p>
+                    </div>
+                `;
+                listElement.insertAdjacentHTML('beforeend', messageHtml);
+            });
+        });
+    };
+    // --- BROADCAST CHANNEL LOGIC END ---
+
+    // --- VIEW SWITCHING LOGIC (NEW) ---
+    window.showHubView = (viewId) => {
+        ['appView', 'broadcastView'].forEach(v => {
+            const element = document.getElementById(v);
+            if (element) {
+                element.classList.add('hidden');
+            }
+        });
+        
+        const targetElement = document.getElementById(viewId);
+        if (targetElement) {
+            targetElement.classList.remove('hidden');
+        }
+    };
+    // --- END VIEW SWITCHING LOGIC ---
+
+    // --- Card Tilt Functions (Added for cool effect) ---
+    window.handleCardTilt = (event) => {
+        const card = event.currentTarget;
+        const rect = card.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        
+        // Calculate tilt angles (-10deg to +10deg)
+        const xAxis = (rect.height / 2 - y) / (rect.height / 2) * 10;
+        const yAxis = (x - rect.width / 2) / (rect.width / 2) * 10;
+
+        card.style.transform = `perspective(1000px) rotateX(${xAxis}deg) rotateY(${yAxis}deg) scale(1.02)`;
+    };
+
+    window.resetCardTilt = (event) => {
+        const card = event.currentTarget;
+        // Reset transform, but keep the translateY from the CSS hover
+        card.style.transform = 'perspective(1000px) translateY(-5px) scale(1.02)';
+    };
+    // ----------------------------------------------------
+
+    // --- Download Click Handler (NEW) ---
+    window.handleDownloadClick = (event, gameName) => {
+        // 1. Prevent default immediate download to allow the pulse effect to start
+        event.preventDefault(); 
+        
+        const button = event.currentTarget;
+        const downloadUrl = button.href;
+
+        // 2. Add pulse class
+        button.classList.add('btn-download-pulse');
+        
+        // 3. Update footer status
+        window.updateFooterStatus(`INITIATING DOWNLOAD: ${gameName}. Torrent file transfer started.`, false);
+
+        // 4. Initiate the actual download after a short delay (0.5s)
+        setTimeout(() => {
+            // Programmatically open the link to trigger the download/new tab
+            window.open(downloadUrl, '_blank'); 
+            
+            // Remove the pulse class after the animation finishes
+            button.classList.remove('btn-download-pulse'); 
+        }, 500); 
+    };
+    // -------------------------------------
+
+
+    const initializeFirebase = async () => {
+        try {
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            if (initialAuthToken) {
+                try {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } catch (e) {
+                    console.warn("Custom token sign-in failed:", e);
+                }
+            }
+
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUser = user;
+                    isAdmin = user.uid === ADMIN_UID; 
+                    document.getElementById('userIdDisplay').textContent = user.uid;
+                    document.getElementById('adminIndicator').classList.toggle('hidden', !isAdmin);
+                    // Toggle admin broadcast tool visibility
+                    document.getElementById('adminBroadcastTool').classList.toggle('hidden', !isAdmin);
+                    document.getElementById('authInfo').classList.remove('hidden');
+                    // Update footer
+                    const authLevel = isAdmin ? 'ADMIN' : 'MEMBER';
+                    document.getElementById('footerAuthLevel').textContent = authLevel;
+                    // Update originalFooterText with actual auth level for dynamic logging
+                    originalFooterText = `STATUS: ARCADE HUB CONNECTED | USER AUTH LEVEL: ${authLevel} | **MADE BY SURYAANSH TIWARI** | IF YOU HAVE ANY QUERIES / SUGGESTIONS / PROBLEMS MAIL US ON: SURYAANSHTIWARI12@GMAIL.COM`;
+
+                    loadAppView();
+                    setupRealtimeListener();
+                    setupBroadcastListener(); // NEW: Start listening for broadcasts
+                } else {
+                    currentUser = null;
+                    isAdmin = false;
+                    document.getElementById('authInfo').classList.add('hidden');
+                    // Hide admin broadcast tool
+                    document.getElementById('adminBroadcastTool').classList.add('hidden');
+                    // Update footer
+                    document.getElementById('footerAuthLevel').textContent = 'ANONYMOUS';
+                    originalFooterText = "STATUS: ARCADE HUB CONNECTED | USER AUTH LEVEL: ANONYMOUS | **MADE BY SURYAANSH TIWARI** | IF YOU HAVE ANY QUERIES / SUGGESTIONS / PROBLEMS MAIL US ON: SURYAANSHTIWARI12@GMAIL.COM";
+                    
+                    showView('loginView');
+                    isLoginMode = true;
+                    toggleAuthMode(true);
+                }
+            });
+
+        } catch (error) {
+            console.error("Firebase init failed:", error);
+            document.getElementById('loadingView').innerHTML = `<p class="text-red-400">Error initializing: ${error.message}</p>`;
+        }
+    };
+
+    const showView = (id) => {
+        ["loadingView", "loginView", "appView"].forEach(v => document.getElementById(v).classList.add("hidden"));
+        document.getElementById(id).classList.remove("hidden");
+    };
+    const loadAppView = () => {
+        showView('appView');
+        document.getElementById('uploadSection').classList.toggle('hidden', !isAdmin);
+    };
+
+    window.toggleAuthMode = (forceLogin = false) => {
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const authTitle = document.getElementById('authTitle');
+        const authSubtitle = document.getElementById('authSubtitle');
+        const authToggleBtn = document.getElementById('authToggleBtn');
+        const loginView = document.getElementById('loginView');
+
+        if (forceLogin) isLoginMode = true; else isLoginMode = !isLoginMode;
+        
+        loginView.style.height = 'auto'; 
+        const targetHeight = isLoginMode ? loginForm.offsetHeight : registerForm.offsetHeight;
+        loginView.style.height = `${targetHeight + 100}px`; 
+
+        if (isLoginMode) {
+            authTitle.textContent = "User Sign In";
+            authSubtitle.textContent = "Sign in to access the hub.";
+            authToggleBtn.textContent = "Need an account? Register here.";
+            loginForm.classList.replace('form-switch-inactive','form-switch-active');
+            registerForm.classList.replace('form-switch-active','form-switch-inactive');
+            authTitle.classList.replace('text-green-400', 'text-blue-400');
+            authTitle.classList.add('text-neon-blue');
+        } else {
+            authTitle.textContent = "Create New Account";
+            authSubtitle.textContent = "Register to join the hub.";
+            authToggleBtn.textContent = "Already have an account? Sign in here.";
+            loginForm.classList.replace('form-switch-active','form-switch-inactive');
+            registerForm.classList.replace('form-switch-inactive','form-switch-active');
+            authTitle.classList.replace('text-blue-400', 'text-green-400');
+            authTitle.classList.remove('text-neon-blue');
+        }
+        
+        setTimeout(() => { loginView.style.height = 'auto'; }, 300); 
+        document.getElementById('loginError').classList.add('hidden');
+    };
+
+    const renderGames = (games) => {
+        const list = document.getElementById('gamesList');
+        list.innerHTML = '';
+        if (!games.length) {
+            list.innerHTML = `<p class="col-span-full text-center text-gray-500 p-8 card rounded-xl">No games found matching your search. ${isAdmin ? 'Upload one above!' : ''}</p>`;
+            return;
+        }
+        games.forEach(game => {
+            const uploadedDate = game.uploadedAt ? new Date(game.uploadedAt.seconds*1000).toLocaleDateString() : 'N/A';
+            const delBtn = isAdmin ? `
+                <button onclick="window.handleDeleteGame('${game.id}')" title="Delete Game" class="absolute top-2 right-2 p-1.5 bg-red-600 hover:bg-red-700 rounded-full text-white text-xs font-bold transition-transform hover:scale-110 shadow-lg text-neon-red">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>` : '';
+            const card = `
+                <div class="card rounded-2xl overflow-hidden relative group card-scanline" 
+                     onmousemove="window.handleCardTilt(event)" 
+                     onmouseleave="window.resetCardTilt(event)">
+                    <div class="h-48 overflow-hidden">
+                        <img src="${game.imageUrl}" alt="${game.name} Cover" class="w-full h-full object-cover border-b border-gray-700 transition-transform duration-500 group-hover:scale-105">
+                    </div>
+                    <div class="p-5 text-white">
+                        <h3 class="text-xl font-bold truncate text-blue-300 mb-1 text-neon-blue">${game.name}</h3>
+                        <p class="text-sm text-gray-400 mb-4 font-mono">v${game.version}</p>
+                        <a href="${game.fileUrl}" 
+                           onclick="window.handleDownloadClick(event, '${game.name}')"
+                           target="_blank" 
+                           class="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 btn-primary shadow-lg transition duration-300 ease-in-out">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            Download Torrent
+                        </a>
+                        <p class="text-xs text-gray-500 mt-3 text-right">Uploaded: ${uploadedDate}</p>
+                    </div>
+                    ${delBtn}
+                </div>`;
+            list.insertAdjacentHTML("beforeend", card);
+        });
+    };
+
+    /**
+     * SEARCH FUNCTIONALITY 
+     */
+    window.filterGames = () => {
+        const searchTerm = document.getElementById('gameSearchInput').value.toLowerCase();
+        
+        if (!searchTerm) {
+            renderGames(allGames);
+            return;
+        }
+
+        const filtered = allGames.filter(game => 
+            game.name.toLowerCase().includes(searchTerm) || 
+            game.version.toLowerCase().includes(searchTerm)
+        );
+        
+        renderGames(filtered);
+    };
+    // END SEARCH FUNCTIONALITY
+
+    window.handleLogin = async (e) => {
+        e.preventDefault();
+        const spinner = document.getElementById('loginSpinner');
+        const btn = e.target.querySelector('button');
+        btn.disabled = true;
+        spinner.classList.remove('hidden');
+        try { 
+            await signInWithEmailAndPassword(auth, loginEmail.value, loginPassword.value); 
+            window.updateFooterStatus("Authentication successful. Loading user profile...", false);
+        }
+        catch (err) { 
+            document.getElementById('loginError').textContent = "Sign In Failed. Please check your credentials."; 
+            document.getElementById('loginError').classList.remove('hidden');
+            window.updateFooterStatus(`Authentication failure: ${err.code}`, true);
+        }
+        finally { btn.disabled = false; spinner.classList.add('hidden'); }
+    };
+    window.handleRegister = async (e) => {
+        e.preventDefault();
+        const spinner = document.getElementById('registerSpinner');
+        const btn = e.target.querySelector('button');
+        btn.disabled = true;
+        spinner.classList.remove('hidden');
+        try { 
+            await createUserWithEmailAndPassword(auth, registerEmail.value, registerPassword.value); 
+            toggleAuthMode(true); 
+            document.getElementById('loginError').textContent = "Registration successful! Please sign in."; 
+            document.getElementById('loginError').classList.remove('hidden');
+            window.updateFooterStatus("New account created successfully. Please sign in.", false);
+        }
+        catch (err) { 
+            document.getElementById('loginError').textContent = `Registration failed: ${err.message}.`; 
+            document.getElementById('loginError').classList.remove('hidden'); 
+            window.updateFooterStatus(`Registration failure: ${err.code}`, true);
+        }
+        finally { btn.disabled = false; spinner.classList.add('hidden'); }
+    };
+    window.handleSignOut = async () => await signOut(auth);
+
+    const setupRealtimeListener = () => {
+        const q = query(collection(db, GAMES_COLLECTION_PATH));
+        onSnapshot(q, snap => {
+            const games = [];
+            snap.forEach(doc => games.push({ id: doc.id, ...doc.data() }));
+            games.sort((a,b) => (b.uploadedAt?.seconds||0) - (a.uploadedAt?.seconds||0));
+            allGames = games; 
+            window.filterGames(); 
+        });
+    };
+
+    window.handleUpload = async (e) => {
+        e.preventDefault();
+        if (!isAdmin) return;
+
+        const name = gameName.value;
+        const version = gameVersion.value;
+        const imageFile = gameImage.files[0];
+        const torrentFile = gameFile.files[0];
+        const status = uploadStatus;
+        const btn = uploadButton;
+
+        status.classList.remove("hidden");
+        status.textContent = "Uploading to Cloudinary...";
+        btn.disabled = true;
+        btn.textContent = "Processing...";
+
+        try {
+            status.textContent = "1/2: Uploading image...";
+            window.updateFooterStatus("Uploading image file to Cloudinary...", false);
+            const imgRes = await uploadToCloudinary(imageFile, "gameCovers");
+            
+            status.textContent = "2/2: Uploading torrent file...";
+            window.updateFooterStatus("Uploading torrent file to Cloudinary...", false);
+            const fileRes = await uploadToCloudinary(torrentFile, "gameFiles");
+
+            status.textContent = "Saving to Database...";
+            window.updateFooterStatus("Finalizing record in Firebase...", false);
+            await addDoc(collection(db, GAMES_COLLECTION_PATH), {
+                name, version,
+                imageUrl: imgRes.url,
+                fileUrl: fileRes.url,
+                imageRef: imgRes.publicId,
+                fileRef: fileRes.publicId,
+                uploadedBy: currentUser.uid,
+                uploadedAt: serverTimestamp()
+            });
+
+            status.textContent = "Upload successful! 🎉";
+            window.updateFooterStatus("UPLOAD COMPLETE. Game is now live.", false);
+            uploadForm.reset();
+            setTimeout(()=>status.classList.add("hidden"), 3000);
+        } catch (err) {
+            console.error(err);
+            status.textContent = "Upload failed. See console for details.";
+            window.updateFooterStatus("UPLOAD ERROR. Check network connection.", true);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Upload Game";
+        }
+    };
+
+    window.handleDeleteGame = async (id) => {
+        if (!isAdmin || !confirm('Are you sure you want to delete this game?')) return;
+        try {
+            await deleteDoc(doc(db, GAMES_COLLECTION_PATH, id));
+            console.log("Doc deleted. NOTE: Cloudinary file not deleted (requires server).");
+        } catch (err) { console.error("Delete failed:", err); }
+    };
+
+    initializeFirebase();
+    window.onload = () => setTimeout(()=>toggleAuthMode(true), 500);
+</script>
+
+</body>
+</html>
